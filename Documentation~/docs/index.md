@@ -1,0 +1,19 @@
+# MUD RuntimeGizmos2D
+
+`MUD.Modules.RuntimeGizmos2D` is a runtime 2D gizmo/shape hint system for Unity sprite/map editors. It is runtime-only (no persistence) and uses a thin Shapes-backed renderer.
+
+![Shape Gallery](images/demo-shape-gallery.png)
+
+## Highlights
+
+- Runtime 2D shape hints: Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle
+- Stable `GizmoId` store with explicit update APIs
+- Screen-pixel or world-unit stroke width, dash support, Shapes `automaticJoins`
+- Camera culling and render diagnostics
+- Playable demo scenes
+
+## Package
+
+- **Name**: `com.mud.modules.runtimegizmos2d.shapes`
+- **Unity**: 2022.3 LTS+
+- **Dependencies**: `com.arongranberg.shapes`, `com.unity.mathematics`

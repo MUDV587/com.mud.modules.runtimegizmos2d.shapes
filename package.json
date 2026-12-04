@@ -1,0 +1,40 @@
+﻿{
+  "name": "com.mud.modules.runtimegizmos2d.shapes",
+  "version": "0.1.0",
+  "displayName": "MUD.Modules.RuntimeGizmos2D.Shapes",
+  "description": "Runtime 2D gizmo/shape hint system for sprite/map editors. No persistence; thin Shapes-backed rendering. Requires the Shapes plugin (ShapesRuntime asmdef).",
+  "unity": "2022.3",
+  "license": "MIT",
+  "category": "Framework",
+  "type": "library",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MUDV587/com.mud.modules.runtimegizmos2d.shapes.git"
+  },
+  "documentationUrl": "https://mudv587.github.io/com.mud.modules.runtimegizmos2d.shapes/",
+  "changelogUrl": "https://github.com/MUDV587/com.mud.modules.runtimegizmos2d.shapes/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/MUDV587/com.mud.modules.runtimegizmos2d.shapes/blob/main/LICENSE",
+  "dependencies": {
+    "com.unity.mathematics": "1.2.6"
+  },
+  "keywords": [
+    "runtime",
+    "gizmo",
+    "2d",
+    "shape",
+    "overlay",
+    "shapes"
+  ],
+  "author": {
+    "name": "MUD",
+    "email": "1071458987@qq.com",
+    "url": "https://github.com/MUDV587"
+  },
+  "samples": [
+    {
+      "displayName": "RuntimeGizmos2D Shapes Demos",
+      "description": "Single-scene consolidated demo with feature pages: quick start, shape gallery, sprite hints, dynamic editing.",
+      "path": "Samples~/RuntimeGizmos2DDemo"
+    }
+  ]
+}
