@@ -9,7 +9,7 @@
 - **形状提示** - Circle、Ellipse、Rectangle、Triangle、Sector、Line、Polygon、Polyline、Arc、Capsule、Bezier、RoundedRectangle。
 - **运行时 Store** - 稳定 `GizmoId`、按类型几何存储、显式更新 API、可见性/层级/排序、Bounds，以及 best-effort `HitTest/Query`。
 - **Shapes 薄封装** - 优先复用 Shapes 原生能力（`Line`、`Polyline`、`DashedLine/DashedPolyline`、`Circle`、`Bezier`、`WirePill`、）。
-- **描边语义** - 屏幕像素或世界单位线宽、虚线支持，以及 Shapes `automaticJoins` 映射（`DisableAutomaticJoins`）。
+- **笔画语义** - 屏幕像素或世界单位线宽、虚线（含 `DashOffset`）、以及线帽/连接样式（`EndCap`、`Join`）。
 - **Game View 渲染** - 通过 Shapes runtime drawing 渲染；URP 下需要在当前 Renderer Asset 上添加 `Shapes render pipeline setup (see Shapes documentation)`。
 
 ## 预览
@@ -29,7 +29,7 @@
 ## 环境要求
 
 - Unity **2022.3 LTS** 或更高版本。
-- **Shapes**（`com.arongranberg.shapes`）。
+- **Shapes**（`Shapes plugin (ShapesRuntime)`）。
 - **Unity Mathematics**（`com.unity.mathematics`）。
 - URP Game View 渲染需在当前 URP Renderer Asset 上添加 **Shapes render pipeline setup (see Shapes documentation)**。
 
@@ -61,7 +61,7 @@ https://github.com/MUDV587/com.mud.modules.runtimegizmos2d.shapes.git#v0.1.0
 ```csharp
 using Unity.Mathematics;
 using UnityEngine;
-using MUD.Modules.RuntimeGizmos2D;
+using MUD.Modules.RuntimeGizmos2D.Shapes;
 
 public sealed class RuntimeGizmos2DExample : MonoBehaviour
 {
@@ -85,7 +85,7 @@ public sealed class RuntimeGizmos2DExample : MonoBehaviour
 
 ## 行为说明
 
-- **薄封装**：优先复用 Shapes 原生能力。Shapes 不提供 line cap/join 样式枚举；本包仅暴露 `GizmoStyle.DisableAutomaticJoins`。
+- **Shapes 后端**：使用 Shapes immediate-mode API。与 ALINE 版不同，本包暴露 Shapes 线条样式：`EndCap`、`Join`、`DashOffset`。
 - **描边空间**：`GizmoStrokeSpace.Screen` 在缩放时保持屏幕像素宽度；`GizmoStrokeSpace.World` 按相机 `PixelsPerWorldUnit` 换算。
 - **HitTest/Query**：best-effort 便捷 API；线性扫描，不在渲染路径上。Text 命中为 bounds 级别。
 - **无持久化**：RuntimeGizmos2D 仅用于运行时状态展示。

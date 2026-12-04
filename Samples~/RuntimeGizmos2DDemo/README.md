@@ -21,7 +21,8 @@
 ### Shape Gallery
 - All built-in shape types.
 - Fill/Stroke/FillAndStroke, Screen/World stroke space, width presets.
-- Dash length/gap controls and Shapes automatic joins toggle.
+- Dash length/gap/offset controls.
+- EndCap/Join styles (Shapes-native capabilities).
 - Rotation, rounded/bezier examples.
 
 ### Sprite Hints
@@ -49,5 +50,5 @@
 - Demos use old Input Manager APIs (`Input.mousePosition`, `Input.GetMouseButtonDown`, `Input.GetKeyDown`). If the project uses only New Input System, replace input calls.
 - Scripts auto-configure required components at runtime for easy "import and play".
 - RuntimeGizmos2D is runtime-only state display; nothing is persisted.
-- In URP, ensure the active Renderer Asset includes `Shapes render pipeline setup (see Shapes documentation)`.
-- Thin Shapes wrapper: stroke join/cap styles are limited to Shapes `automaticJoins` (`GizmoStyle.DisableAutomaticJoins`); HitTest/Query are best-effort convenience APIs.
+- Follow the Shapes documentation for render pipeline setup in your project.
+- Shapes backend exposes `EndCap`, `Join`, and `DashOffset`; HitTest/Query are best-effort convenience APIs.

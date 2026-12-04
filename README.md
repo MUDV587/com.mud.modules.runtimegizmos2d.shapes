@@ -8,9 +8,9 @@ Runtime 2D gizmo/shape hint system for Unity sprite/map editors. Runtime-only, n
 
 - **Shape Hints** - Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle.
 - **Runtime Store** - Stable `GizmoId`, typed geometry storage, explicit update APIs, visibility/layer/order, bounds, and best-effort `HitTest/Query`.
-- **Thin Shapes Wrapper** - Reuses Shapes primitives where available (`Line`, `Polyline`, `DashedLine/DashedPolyline`, `Circle`, `Bezier`, `WirePill`).
-- **Stroke Semantics** - Screen-pixel or world-unit stroke width, dash support, and Shapes `automaticJoins` (`DisableAutomaticJoins`).
-- **Game View Rendering** - Renders through Shapes runtime drawing; URP requires `Shapes render pipeline setup (see Shapes documentation)`.
+- **Thin Shapes Wrapper** - Uses Shapes immediate-mode drawing primitives where available (`Line`, `Polyline`, `Disc/Ring`, `Arc/Pie`, `Rectangle`, `Triangle`, `Polygon`).
+- **Stroke Semantics** - Screen-pixel or world-unit stroke width, dash support including `DashOffset`, and line cap/join styles (`EndCap`, `Join`).
+- **Game View Rendering** - Renders through Shapes immediate-mode commands; follow Shapes' render pipeline setup for your project.
 
 ## Preview
 
@@ -29,9 +29,9 @@ Runtime 2D gizmo/shape hint system for Unity sprite/map editors. Runtime-only, n
 ## Requirements
 
 - Unity **2022.3 LTS** or newer.
-- **Shapes** (`com.arongranberg.shapes`).
+- **Shapes** plugin installed in the project (provides `ShapesRuntime` asmdef).
 - **Unity Mathematics** (`com.unity.mathematics`).
-- For URP Game View rendering, add **Shapes render pipeline setup (see Shapes documentation)** to the active URP Renderer Asset.
+- Follow the Shapes documentation for render pipeline setup in your project.
 
 ## Installation
 
@@ -61,7 +61,7 @@ Add `RuntimeGizmos2DManager` to an orthographic camera:
 ```csharp
 using Unity.Mathematics;
 using UnityEngine;
-using MUD.Modules.RuntimeGizmos2D;
+using MUD.Modules.RuntimeGizmos2D.Shapes;
 
 public sealed class RuntimeGizmos2DExample : MonoBehaviour
 {
@@ -85,11 +85,10 @@ public sealed class RuntimeGizmos2DExample : MonoBehaviour
 
 ## Behavior Notes
 
-- **Thin wrapper**: Shapes native capabilities are reused first. Shapes has no line cap/join style enums; this package exposes `GizmoStyle.DisableAutomaticJoins` only.
-- **Stroke space**: `GizmoStrokeSpace.Screen` keeps constant screen-pixel width when zooming. `GizmoStrokeSpace.World` is converted using camera `PixelsPerWorldUnit`.
+- **Shapes-backed**: Uses Shapes immediate-mode APIs. Unlike the ALINE variant, this package exposes Shapes line styles: `EndCap`, `Join`, and `DashOffset`.
+- **Stroke space**: `GizmoStrokeSpace.Screen` keeps constant screen-pixel width when zooming. `GizmoStrokeSpace.World` uses world-unit thickness.
 - **HitTest/Query**: Best-effort convenience APIs; linear scan, not on the render path.
-- **No persistence**: RuntimeGizmos2D is runtime-only state display.
-- **URP**: Game View runtime drawing requires `Shapes render pipeline setup (see Shapes documentation)` on the active Renderer Asset.
+- **No persistence**: RuntimeGizmos2D.Shapes is runtime-only state display.
 
 ## Samples
 

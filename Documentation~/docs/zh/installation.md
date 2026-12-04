@@ -3,7 +3,7 @@
 ## 环境要求
 
 - Unity **2022.3 LTS** 或更高版本。
-- **Shapes**（`com.arongranberg.shapes`）。
+- **Shapes**（`Shapes plugin (ShapesRuntime)`）。
 - **Unity Mathematics**（`com.unity.mathematics`）。
 - URP Game View 渲染需在当前 URP Renderer Asset 上添加 **Shapes render pipeline setup (see Shapes documentation)**。
 

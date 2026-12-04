@@ -1,22 +1,25 @@
 # Behavior
 
-## Thin Shapes Wrapper
+## Shapes Backend
 
-RuntimeGizmos2D reuses Shapes primitives where available. Shapes does not expose line cap/join style enums; this package exposes `GizmoStyle.DisableAutomaticJoins` (default `false`, meaning automatic joins enabled).
+RuntimeGizmos2D.Shapes uses Shapes immediate-mode APIs (`Draw.Command` + `Draw.*`) and exposes Shapes-native stroke features.
+
+## Style Capabilities
+
+- **EndCap**: `None`, `Square`, `Round`.
+- **Join**: `Simple`, `Miter`, `Round`, `Bevel`.
+- **Dash**: `DashLength`, `DashGap`, `DashOffset` (units follow `StrokeSpace`).
+- **StrokeSpace**: `Screen` or `World`.
 
 ## Stroke Space
 
-- `GizmoStrokeSpace.Screen`: stroke width is passed to Shapes as screen pixels and stays visually constant while zooming.
-- `GizmoStrokeSpace.World`: stroke width is converted to pixels using camera `PixelsPerWorldUnit`.
+- `GizmoStrokeSpace.Screen`: stroke width uses screen pixels.
+- `GizmoStrokeSpace.World`: stroke width uses world units.
 
 ## HitTest/Query
 
-`HitTest` and `Query` are best-effort convenience APIs. They perform a linear scan and are not on the render path. Text hit testing is bounds-based.
+`HitTest` and `Query` are best-effort convenience APIs. They perform a linear scan and are not on the render path.
 
 ## Runtime Only
 
-RuntimeGizmos2D is for runtime state display. It does not persist shapes to assets or scene files.
-
-## URP
-
-Game View runtime drawing requires `Shapes render pipeline setup (see Shapes documentation)` on the active URP Renderer Asset.
+RuntimeGizmos2D.Shapes is for runtime state display. It does not persist shapes to assets or scene files.

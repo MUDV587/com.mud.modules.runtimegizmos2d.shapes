@@ -11,7 +11,7 @@
 ```csharp
 using Unity.Mathematics;
 using UnityEngine;
-using MUD.Modules.RuntimeGizmos2D;
+using MUD.Modules.RuntimeGizmos2D.Shapes;
 
 public sealed class RuntimeGizmos2DExample : MonoBehaviour
 {

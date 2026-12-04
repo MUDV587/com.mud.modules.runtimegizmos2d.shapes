@@ -3,9 +3,9 @@
 ## Requirements
 
 - Unity **2022.3 LTS** or newer.
-- **Shapes** (`com.arongranberg.shapes`).
+- **Shapes** plugin installed in the project (provides `ShapesRuntime` asmdef).
 - **Unity Mathematics** (`com.unity.mathematics`).
-- For URP Game View rendering, add **Shapes render pipeline setup (see Shapes documentation)** to the active URP Renderer Asset.
+- Follow the Shapes documentation for render pipeline setup in your project.
 
 ## Package Manager (Git URL)
 

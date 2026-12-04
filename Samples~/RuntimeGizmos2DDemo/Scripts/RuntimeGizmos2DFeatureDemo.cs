@@ -76,13 +76,17 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
         readonly float[] _worldWidths = { 0.02f, 0.05f, 0.1f };
         GizmoStrokeSpace _strokeSpace = GizmoStrokeSpace.Screen;
         bool _dashEnabled;
-        bool _autoJoins = true;
+        int _joinIndex = 1; // Miter
+        int _endCapIndex = 0; // None
         int _dashLenIndex = 1;
         int _dashGapIndex = 1;
+        int _dashOffsetIndex = 0;
         readonly float[] _screenDashLens = { 4f, 8f, 12f };
         readonly float[] _screenDashGaps = { 3f, 5f, 8f };
+        readonly float[] _screenDashOffsets = { 0f, 2f, 4f };
         readonly float[] _worldDashLens = { 0.1f, 0.25f, 0.4f };
         readonly float[] _worldDashGaps = { 0.08f, 0.15f, 0.25f };
+        readonly float[] _worldDashOffsets = { 0f, 0.05f, 0.1f };
 
         bool _showHints = true;
         int _selectedSprite = -1;
@@ -256,6 +260,9 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
         float CurrentWidth() => _strokeSpace == GizmoStrokeSpace.Screen ? _screenWidths[_widthIndex] : _worldWidths[_widthIndex];
         float CurrentDashLen() => _strokeSpace == GizmoStrokeSpace.Screen ? _screenDashLens[_dashLenIndex] : _worldDashLens[_dashLenIndex];
         float CurrentDashGap() => _strokeSpace == GizmoStrokeSpace.Screen ? _screenDashGaps[_dashGapIndex] : _worldDashGaps[_dashGapIndex];
+        float CurrentDashOffset() => _strokeSpace == GizmoStrokeSpace.Screen ? _screenDashOffsets[_dashOffsetIndex] : _worldDashOffsets[_dashOffsetIndex];
+        GizmoLineJoin CurrentJoin() => (GizmoLineJoin)_joinIndex;
+        GizmoLineEndCap CurrentEndCap() => (GizmoLineEndCap)_endCapIndex;
 
         GizmoStyle GalleryStyle(Color32 fill, Color32 stroke)
         {
@@ -264,9 +271,9 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
             if (_showFill && _showStroke) style = GizmoStyle.FillAndStroke(fill, stroke, w, _strokeSpace);
             else if (_showFill) style = GizmoStyle.Fill(fill);
             else style = GizmoStyle.Stroke(stroke, w, _strokeSpace);
-            style = style.WithJoin(_autoJoins ? GizmoLineJoin.Miter : GizmoLineJoin.Simple);
+            style = style.WithJoin(CurrentJoin()).WithEndCap(CurrentEndCap());
             if (_dashEnabled && style.RenderMode != GizmoRenderMode.Fill)
-                style = style.WithDash(CurrentDashLen(), CurrentDashGap());
+                style = style.WithDash(CurrentDashLen(), CurrentDashGap(), CurrentDashOffset());
             return style;
         }
 
@@ -287,7 +294,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
 
             GizmoStyle StrokeOnlyRaw(Color32 color)
             {
-                var s = GizmoStyle.Stroke(color, w, _strokeSpace).WithJoin(_autoJoins ? GizmoLineJoin.Miter : GizmoLineJoin.Simple);
+                var s = GizmoStyle.Stroke(color, w, _strokeSpace).WithJoin(CurrentJoin()).WithEndCap(CurrentEndCap());
                 if (_dashEnabled) s = s.WithDash(CurrentDashLen(), CurrentDashGap());
                 return s;
             }
@@ -308,7 +315,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
                 new float2(-1.8f, -2.8f), new float2(-1.0f, -1.4f), new float2(-0.2f, -2.3f), new float2(0.6f, -1.2f), new float2(1.4f, -2.6f)
             }, false, StrokeOnlyRaw(new Color32(130, 170, 210, 255)));
 
-            var dashedStyle = GizmoStyle.Stroke(new Color32(214, 120, 120, 255), w, _strokeSpace).WithJoin(_autoJoins ? GizmoLineJoin.Miter : GizmoLineJoin.Simple);
+            var dashedStyle = GizmoStyle.Stroke(new Color32(214, 120, 120, 255), w, _strokeSpace).WithJoin(CurrentJoin()).WithEndCap(CurrentEndCap());
             if (_dashEnabled) dashedStyle = dashedStyle.WithDash(CurrentDashLen(), CurrentDashGap());
             store.CreateRectangle(new Rectangle { Center = new float2(4.6f, -2.0f), Size = new float2(1.8f, 1.2f), Rotation = 0f }, dashedStyle);
         }
@@ -784,7 +791,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
                 case "gallery":
                     CreateEnumControl("Fill", new[] { "Off", "On" }, () => _showFill ? 1 : 0, v => { _showFill = v == 1; if (!_showFill && !_showStroke) _showStroke = true; RebuildPage(); BuildControls(); });
                     CreateEnumControl("Stroke", new[] { "Off", "On" }, () => _showStroke ? 1 : 0, v => { _showStroke = v == 1; if (!_showFill && !_showStroke) _showFill = true; RebuildPage(); BuildControls(); });
-                    CreateEnumControl("Space", new[] { "Screen", "World" }, () => _strokeSpace == GizmoStrokeSpace.Screen ? 0 : 1, v => { _strokeSpace = v == 0 ? GizmoStrokeSpace.Screen : GizmoStrokeSpace.World; _widthIndex = 1; _dashLenIndex = 1; _dashGapIndex = 1; RebuildPage(); BuildControls(); });
+                    CreateEnumControl("Space", new[] { "Screen", "World" }, () => _strokeSpace == GizmoStrokeSpace.Screen ? 0 : 1, v => { _strokeSpace = v == 0 ? GizmoStrokeSpace.Screen : GizmoStrokeSpace.World; _widthIndex = 1; _dashLenIndex = 1; _dashGapIndex = 1; _dashOffsetIndex = 0; RebuildPage(); BuildControls(); });
                     string[] widthLabels = _strokeSpace == GizmoStrokeSpace.Screen ? new[] { "1px", "2px", "4px" } : new[] { "0.02", "0.05", "0.1" };
                     CreateEnumControl("Width", widthLabels, () => _widthIndex, v => { _widthIndex = v; RebuildPage(); BuildControls(); });
                     CreateEnumControl("Dash", new[] { "Off", "On" }, () => _dashEnabled ? 1 : 0, v => { _dashEnabled = v == 1; RebuildPage(); BuildControls(); });
@@ -792,12 +799,15 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes.Samples
                     {
                         string[] lenLabels = _strokeSpace == GizmoStrokeSpace.Screen ? new[] { "4px", "8px", "12px" } : new[] { "0.1", "0.25", "0.4" };
                         string[] gapLabels = _strokeSpace == GizmoStrokeSpace.Screen ? new[] { "3px", "5px", "8px" } : new[] { "0.08", "0.15", "0.25" };
+                        string[] offLabels = _strokeSpace == GizmoStrokeSpace.Screen ? new[] { "0", "2px", "4px" } : new[] { "0", "0.05", "0.1" };
                         CreateEnumControl("DashLen", lenLabels, () => _dashLenIndex, v => { _dashLenIndex = v; RebuildPage(); BuildControls(); });
                         CreateEnumControl("DashGap", gapLabels, () => _dashGapIndex, v => { _dashGapIndex = v; RebuildPage(); BuildControls(); });
+                        CreateEnumControl("DashOff", offLabels, () => _dashOffsetIndex, v => { _dashOffsetIndex = v; RebuildPage(); BuildControls(); });
                     }
-                    CreateEnumControl("AutoJoin", new[] { "Off", "On" }, () => _autoJoins ? 1 : 0, v => { _autoJoins = v == 1; RebuildPage(); BuildControls(); });
+                    CreateEnumControl("Join", new[] { "Simple", "Miter", "Round", "Bevel" }, () => _joinIndex, v => { _joinIndex = v; RebuildPage(); BuildControls(); });
+                    CreateEnumControl("EndCap", new[] { "None", "Square", "Round" }, () => _endCapIndex, v => { _endCapIndex = v; RebuildPage(); BuildControls(); });
                     string unit = _strokeSpace == GizmoStrokeSpace.Screen ? "px" : "world units";
-                    CreateHint($"All built-in shapes. Stroke/dash in {unit}. Dashed rendering uses Shapes native dashed lines.");
+                    CreateHint($"All built-in shapes. Stroke/dash in {unit}. Shapes-native: DashOffset, EndCap, Join.");
                     break;
                 case "sprites":
                     CreateEnumControl("Hints", new[] { "Off", "On" }, () => _showHints ? 1 : 0, v => { _showHints = v == 1; RefreshHintBaseVisibility(); BuildControls(); });

@@ -16,4 +16,4 @@
 
 - **名称**: `com.mud.modules.runtimegizmos2d.shapes`
 - **Unity**: 2022.3 LTS+
-- **依赖**: `com.arongranberg.shapes`, `com.unity.mathematics`
+- **依赖**: `Shapes plugin (ShapesRuntime)`, `com.unity.mathematics`
