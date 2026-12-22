@@ -15,7 +15,5 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         public Bounds2D Bounds;
 
         public bool IsVisible => (Flags & GizmoFlags.Visible) != 0;
-        public bool IsStatic => (Flags & GizmoFlags.Static) != 0;
-        public bool IsLocked => (Flags & GizmoFlags.Locked) != 0;
     }
 }

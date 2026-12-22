@@ -14,10 +14,14 @@ Layout:
 
 ## Feature Pages
 
-- **Quick Start** - Minimal manager/store/style setup.
-- **Shape Gallery** - Built-in shape types, fill/stroke, dashed stroke, rotation.
-- **Sprite Hints** - Sprite bounds hints, selection, show/hide/rebuild.
-- **Dynamic Editing** - Drag/edit, layer visibility, camera culling, delete/reset, `HitTest`.
+- **Basic Shapes** - Built-in shape types.
+- **Fill & Stroke** - Render mode comparison.
+- **Width & Space** - Screen/world stroke width.
+- **Dash** - Dash type/space/snapping/offset/modifier.
+- **Cap & Join** - Line end caps and polyline joins.
+- **Render State** - ZTest and BlendMode.
+- **Interaction** - HitTest, selection, drag.
+- **Culling & Stats** - Camera culling and diagnostics.
 
 ## Preview
 

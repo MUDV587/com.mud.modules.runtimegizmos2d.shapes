@@ -9,7 +9,7 @@
 - **形状提示** - Circle、Ellipse、Rectangle、Triangle、Sector、Line、Polygon、Polyline、Arc、Capsule、Bezier、RoundedRectangle。
 - **运行时 Store** - 稳定 `GizmoId`、按类型几何存储、显式更新 API、可见性/层级/排序、Bounds，以及 best-effort `HitTest/Query`。
 - **Shapes 薄封装** - 优先复用 Shapes 原生能力（`Line`、`Polyline`、`DashedLine/DashedPolyline`、`Circle`、`Bezier`、`WirePill`、）。
-- **笔画语义** - 屏幕像素或世界单位线宽、虚线（含 `DashOffset`）、以及线帽/连接样式（`EndCap`、`Join`）。
+- **描边语义** - 屏幕像素或世界单位线宽、虚线参数（仅原生图元，见行为说明）、线帽/连接（`EndCap`、`Join`）、渲染状态（`ZTest`/`ZOffset`/`BlendMode`）。
 - **Game View 渲染** - 通过 Shapes runtime drawing 渲染；URP 下需要在当前 Renderer Asset 上添加 `Shapes render pipeline setup (see Shapes documentation)`。
 
 ## 预览
@@ -85,7 +85,8 @@ public sealed class RuntimeGizmos2DExample : MonoBehaviour
 
 ## 行为说明
 
-- **Shapes 后端**：使用 Shapes immediate-mode API。与 ALINE 版不同，本包暴露 Shapes 线条样式：`EndCap`、`Join`、`DashOffset`。
+- **Shapes 后端**：使用 Shapes immediate-mode API。与 ALINE 版不同，本包暴露 Shapes 线条样式（`EndCap`、`Join`）、完整虚线参数、`ZTest`/`ZOffset` 与 `BlendMode`。
+- **虚线支持范围**：Shapes 只对原生图元应用虚线（`Line`、`Rectangle`、`Triangle`、`Disc`/`Ring`/`Arc`/`Pie`、`RegularPolygon`）。Path 型描边（`Polyline`、`Polygon`、`Ellipse`、`Capsule`、`RoundedRectangle`）始终为实线。
 - **描边空间**：`GizmoStrokeSpace.Screen` 在缩放时保持屏幕像素宽度；`GizmoStrokeSpace.World` 按相机 `PixelsPerWorldUnit` 换算。
 - **HitTest/Query**：best-effort 便捷 API；线性扫描，不在渲染路径上。Text 命中为 bounds 级别。
 - **无持久化**：RuntimeGizmos2D 仅用于运行时状态展示。
@@ -97,10 +98,17 @@ public sealed class RuntimeGizmos2DExample : MonoBehaviour
 
 功能页：
 
-- **Quick Start** - 最小 manager/store/style 接入。
-- **Shape Gallery** - 内置形状、填充/描边、虚线、旋转。
-- **Sprite Hints** - Sprite bounds 提示、选择、显示/隐藏/重建。
-- **Dynamic Editing** - 拖拽编辑、层级可见性、相机裁剪、删除/重置、`HitTest`。
+- **Basic Shapes** - 内置形状类型。
+- **Fill & Stroke** - 渲染模式对比。
+- **Width & Space** - 屏幕/世界描边宽度。
+- **Dash** - 虚线类型/空间/吸附/偏移/修饰（仅原生形状）。
+- **Cap & Join** - 线端点与折线连接。
+- **Render State** - ZTest、ZOffset 与 BlendMode。
+- **Interaction** - HitTest、选择、拖拽。
+- **Layers & Order** - MinLayer/MaxLayer 过滤、绘制顺序、可见性。
+- **Store API** - 事件、Query、RemoveWhere。
+- **Sprite Hints** - AddSpriteBoundsHint 与 SetVisible。
+- **Culling & Stats** - 相机裁剪与诊断。
 
 ## 文档
 

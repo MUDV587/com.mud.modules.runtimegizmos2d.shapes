@@ -6,9 +6,9 @@
 
 ## Highlights
 
-- Runtime 2D shape hints: Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle
+- Runtime 2D shape hints: Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle, Ring, RegularPolygon
 - Stable `GizmoId` store with explicit update APIs
-- Screen-pixel or world-unit stroke width, dash support with `DashOffset`
+- Screen-pixel or world-unit stroke width, full Shapes dash support (`Type/Space/Snapping/Offset/Modifier`)
 - Line cap/join styles (`EndCap`, `Join`)
 - Camera culling and render diagnostics
 - Playable demo scenes

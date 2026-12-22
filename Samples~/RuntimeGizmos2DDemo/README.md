@@ -1,54 +1,28 @@
-# RuntimeGizmos2D Shapes Demos
+﻿# RuntimeGizmos2D Shapes Demos
 
 ## Import & Play
 
-1. Open **Package Manager** > `MUD.Modules.RuntimeGizmos2D` > **Samples** > import **RuntimeGizmos2D Shapes Demos**.
+1. Open **Package Manager** > `MUD.Modules.RuntimeGizmos2D.Shapes` > **Samples** > import **RuntimeGizmos2D Shapes Demos**.
 2. Open `RuntimeGizmos2DFeatureDemo.unity`.
 3. Enter Play Mode.
 
-## Scene
+## Pages
 
-| Scene | Description |
-|-------|-------------|
-| `RuntimeGizmos2DFeatureDemo` | Single consolidated demo with left feature navigation, center content, and right description/parameter panel. |
-
-## Feature Pages
-
-### Quick Start
-- Minimal manager/store/style setup.
-- Shows basic shapes and runtime rendering.
-
-### Shape Gallery
-- All built-in shape types.
-- Fill/Stroke/FillAndStroke, Screen/World stroke space, width presets.
-- Dash length/gap/offset controls.
-- EndCap/Join styles (Shapes-native capabilities).
-- Rotation, rounded/bezier examples.
-
-### Sprite Hints
-- Primary use case: runtime sprite bounds hints.
-- Select via `HitTestScreen`, highlight selected hint.
-- Toggle visibility, rebuild hints.
-
-### Dynamic Editing
-- Drag shapes with `HitTest`; Delete selected, Reset scene.
-- Layer visibility, SetLayer, Order, RemoveWhere.
-- Camera culling/padding/camera, DrawOnUpdate.
-- Bounds Query, render diagnostics, Created/Removed/Changed event counts.
-- Runtime style edits: stroke/fill color, stroke width, SetDash/ClearDash.
-- Locked/Static flags (data flags, not enforced by renderer).
-
-## Controls
-
-- **MMB drag**: pan camera
-- **Mouse wheel**: zoom
-- **R**: reset camera
-- Use the right panel for page-specific parameters.
+| Page | Focus |
+|------|-------|
+| Basic Shapes | All shape types, no style controls |
+| Fill & Stroke | Fill / Stroke / FillAndStroke |
+| Width & Space | Screen vs World stroke width |
+| Dash | Type / Space / Snapping / Offset / Modifier |
+| Cap & Join | EndCap and Join |
+| Render State | ZTest, ZOffset and BlendMode |
+| Interaction | HitTest select + drag |
+| Layers & Order | MinLayer/MaxLayer filter, draw order, visibility |
+| Store API | Events, Query, RemoveWhere |
+| Sprite Hints | AddSpriteBoundsHint + SetVisible |
+| Culling & Stats | Camera culling, padding, render diagnostics |
 
 ## Notes
 
-- Demos use old Input Manager APIs (`Input.mousePosition`, `Input.GetMouseButtonDown`, `Input.GetKeyDown`). If the project uses only New Input System, replace input calls.
-- Scripts auto-configure required components at runtime for easy "import and play".
-- RuntimeGizmos2D is runtime-only state display; nothing is persisted.
-- Follow the Shapes documentation for render pipeline setup in your project.
-- Shapes backend exposes `EndCap`, `Join`, and `DashOffset`; HitTest/Query are best-effort convenience APIs.
+- Runtime-only, no persistence.
+- Shapes plugin (`ShapesRuntime`) required; follow Shapes render pipeline setup.

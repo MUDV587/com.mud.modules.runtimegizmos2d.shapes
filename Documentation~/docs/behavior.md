@@ -8,8 +8,10 @@ RuntimeGizmos2D.Shapes uses Shapes immediate-mode APIs (`Draw.Command` + `Draw.*
 
 - **EndCap**: `None`, `Square`, `Round`.
 - **Join**: `Simple`, `Miter`, `Round`, `Bevel`.
-- **Dash**: `DashLength`, `DashGap`, `DashOffset` (units follow `StrokeSpace`).
+- **Dash**: `DashType` (Basic/Angled/Rounded/Chevron), `DashSpace` (FixedCount/Relative/Meters), `DashSnapping` (Off/Tiling/EndToEnd), `DashLength`/`DashGap`/`DashOffset`, `DashShapeModifier`.
+- **Dash support**: Shapes applies dashes only to native primitives: `Line`, `Rectangle`, `Triangle`, `Disc`/`Ring`/`Arc`/`Pie` (Circle, Arc, Sector, Ring) and `RegularPolygon`. Path-based strokes (`Polyline`, `Polygon`, `Ellipse`, `Capsule`, `RoundedRectangle`) are drawn solid - the Shapes shader receives no dash settings for them.
 - **StrokeSpace**: `Screen` or `World`.
+- **Render state**: `ZTest` (`CompareFunction`), `ZOffsetFactor`/`ZOffsetUnits`, `BlendMode` (`ShapesBlendMode`). Defaults match Shapes: `LessEqual`, `0/0`, `Transparent`.
 
 ## Stroke Space
 

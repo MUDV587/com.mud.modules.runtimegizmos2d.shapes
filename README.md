@@ -6,10 +6,10 @@ Runtime 2D gizmo/shape hint system for Unity sprite/map editors. Runtime-only, n
 
 ## Features
 
-- **Shape Hints** - Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle.
+- **Shape Hints** - Circle, Ellipse, Rectangle, Triangle, Sector, Line, Polygon, Polyline, Arc, Capsule, Bezier, RoundedRectangle, Ring, RegularPolygon.
 - **Runtime Store** - Stable `GizmoId`, typed geometry storage, explicit update APIs, visibility/layer/order, bounds, and best-effort `HitTest/Query`.
 - **Thin Shapes Wrapper** - Uses Shapes immediate-mode drawing primitives where available (`Line`, `Polyline`, `Disc/Ring`, `Arc/Pie`, `Rectangle`, `Triangle`, `Polygon`).
-- **Stroke Semantics** - Screen-pixel or world-unit stroke width, dash support including `DashOffset`, and line cap/join styles (`EndCap`, `Join`).
+- **Stroke Semantics** - Screen-pixel or world-unit stroke width, Shapes dash support on native primitives (see Behavior Notes), and line cap/join styles (`EndCap`, `Join`).
 - **Game View Rendering** - Renders through Shapes immediate-mode commands; follow Shapes' render pipeline setup for your project.
 
 ## Preview
@@ -85,7 +85,8 @@ public sealed class RuntimeGizmos2DExample : MonoBehaviour
 
 ## Behavior Notes
 
-- **Shapes-backed**: Uses Shapes immediate-mode APIs. Unlike the ALINE variant, this package exposes Shapes line styles: `EndCap`, `Join`, and `DashOffset`.
+- **Shapes-backed**: Uses Shapes immediate-mode APIs. Unlike the ALINE variant, this package exposes Shapes line styles (`EndCap`, `Join`), full dash parameters, `ZTest`/`ZOffset`, and `BlendMode`.
+- **Dash support**: Shapes applies dashes only to native primitives (`Line`, `Rectangle`, `Triangle`, `Disc`/`Ring`/`Arc`/`Pie`, `RegularPolygon`). Path-based strokes (`Polyline`, `Polygon`, `Ellipse`, `Capsule`, `RoundedRectangle`) are drawn solid.
 - **Stroke space**: `GizmoStrokeSpace.Screen` keeps constant screen-pixel width when zooming. `GizmoStrokeSpace.World` uses world-unit thickness.
 - **HitTest/Query**: Best-effort convenience APIs; linear scan, not on the render path.
 - **No persistence**: RuntimeGizmos2D.Shapes is runtime-only state display.
@@ -96,10 +97,17 @@ Import **RuntimeGizmos2D Shapes Demos** from Package Manager. It contains a sing
 
 Feature pages:
 
-- **Quick Start** - Minimal manager/store/style setup.
-- **Shape Gallery** - Built-in shape types, fill/stroke, dashed stroke, rotation.
-- **Sprite Hints** - Sprite bounds hints, selection, show/hide/rebuild.
-- **Dynamic Editing** - Drag/edit, layer visibility, camera culling, delete/reset, `HitTest`.
+- **Basic Shapes** - Built-in shape types.
+- **Fill & Stroke** - Render mode comparison.
+- **Width & Space** - Screen/world stroke width.
+- **Dash** - Dash type/space/snapping/offset/modifier (native shapes only).
+- **Cap & Join** - Line end caps and polyline joins.
+- **Render State** - ZTest, ZOffset and BlendMode.
+- **Interaction** - HitTest, selection, drag.
+- **Layers & Order** - MinLayer/MaxLayer filter, draw order, visibility.
+- **Store API** - Events, Query, RemoveWhere.
+- **Sprite Hints** - AddSpriteBoundsHint and SetVisible.
+- **Culling & Stats** - Camera culling and diagnostics.
 
 ## Documentation
 

@@ -25,6 +25,8 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         readonly List<Capsule> _capsules = new List<Capsule>();
         readonly List<Bezier> _beziers = new List<Bezier>();
         readonly List<RoundedRectangle> _roundedRectangles = new List<RoundedRectangle>();
+        readonly List<Ring> _rings = new List<Ring>();
+        readonly List<RegularPolygon> _regularPolygons = new List<RegularPolygon>();
 
         // Parallel to geometry lists: record index for swap-back updates.
         readonly List<int> _circleRecordIndices = new List<int>();
@@ -39,16 +41,21 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         readonly List<int> _capsuleRecordIndices = new List<int>();
         readonly List<int> _bezierRecordIndices = new List<int>();
         readonly List<int> _roundedRectangleRecordIndices = new List<int>();
+        readonly List<int> _ringRecordIndices = new List<int>();
+        readonly List<int> _regularPolygonRecordIndices = new List<int>();
 
         readonly List<float2> _pathVertices = new List<float2>(4096);
+        readonly List<float2> _pathRebuildScratch = new List<float2>();
+        readonly List<ulong> _removedIdsScratch = new List<ulong>();
 
         ulong _nextId = 1;
         int _version;
+        int _pathRebuildDefer;
+        bool _pathRebuildPending;
 
         public int Count => _records.Count;
         public int Version => _version;
         public IReadOnlyList<GizmoRecord> Records => _records;
-        internal IReadOnlyList<float2> PathVertices => _pathVertices;
 
         public event Action<GizmoId> Changed;
         public event Action<GizmoId> Removed;
@@ -57,7 +64,8 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         public void Clear()
         {
             if (_records.Count == 0 && _idToLocation.Count == 0) return;
-            var ids = new List<ulong>(_idToLocation.Keys);
+            _removedIdsScratch.Clear();
+            foreach (var key in _idToLocation.Keys) _removedIdsScratch.Add(key);
             _idToLocation.Clear();
             _records.Clear();
             _circles.Clear(); _circleRecordIndices.Clear();
@@ -72,9 +80,11 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             _capsules.Clear(); _capsuleRecordIndices.Clear();
             _beziers.Clear(); _bezierRecordIndices.Clear();
             _roundedRectangles.Clear(); _roundedRectangleRecordIndices.Clear();
+            _rings.Clear(); _ringRecordIndices.Clear();
+            _regularPolygons.Clear(); _regularPolygonRecordIndices.Clear();
             _pathVertices.Clear();
             _version++;
-            for (int i = 0; i < ids.Count; i++) Removed?.Invoke(new GizmoId(ids[i]));
+            for (int i = 0; i < _removedIdsScratch.Count; i++) Removed?.Invoke(new GizmoId(_removedIdsScratch[i]));
         }
 
         public bool Contains(GizmoId id) => id.IsValid && _idToLocation.ContainsKey(id.Value);
@@ -212,6 +222,26 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             return id;
         }
 
+        public GizmoId CreateRing(in Ring geometry, in GizmoStyle style, int layerId = 0, int order = 0, GizmoFlags flags = GizmoFlags.Visible)
+        {
+            var id = AllocId();
+            int gi = _rings.Count;
+            _rings.Add(geometry);
+            _ringRecordIndices.Add(-1);
+            AddRecord(id, GizmoShapeType.Ring, gi, style, layerId, order, flags, GizmoBoundsUtility.ForRing(geometry, GizmoBoundsUtility.StrokeExpand(style)));
+            return id;
+        }
+
+        public GizmoId CreateRegularPolygon(in RegularPolygon geometry, in GizmoStyle style, int layerId = 0, int order = 0, GizmoFlags flags = GizmoFlags.Visible)
+        {
+            var id = AllocId();
+            int gi = _regularPolygons.Count;
+            _regularPolygons.Add(geometry);
+            _regularPolygonRecordIndices.Add(-1);
+            AddRecord(id, GizmoShapeType.RegularPolygon, gi, style, layerId, order, flags, GizmoBoundsUtility.ForRegularPolygon(geometry, GizmoBoundsUtility.StrokeExpand(style)));
+            return id;
+        }
+
         public bool Remove(GizmoId id)
         {
             if (!id.IsValid || !_idToLocation.TryGetValue(id.Value, out var loc)) return false;
@@ -219,6 +249,11 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             RemoveRecord(loc.RecordIndex);
             _idToLocation.Remove(id.Value);
             _version++;
+            if (loc.Type == GizmoShapeType.Polygon || loc.Type == GizmoShapeType.Polyline)
+            {
+                if (_pathRebuildDefer == 0) RebuildPathVertices();
+                else _pathRebuildPending = true;
+            }
             Removed?.Invoke(id);
             return true;
         }
@@ -227,6 +262,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         {
             if (!TryGetLocation(id, out var loc)) return false;
             var rec = _records[loc.RecordIndex];
+            if (rec.Style.Equals(style)) return true;
             rec.Style = style;
             rec.Bounds = ComputeBounds(rec.Type, rec.DataIndex, style);
             _records[loc.RecordIndex] = rec;
@@ -236,8 +272,6 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         }
 
         public bool SetVisible(GizmoId id, bool visible) => SetFlag(id, GizmoFlags.Visible, visible);
-        public bool SetStatic(GizmoId id, bool isStatic) => SetFlag(id, GizmoFlags.Static, isStatic);
-        public bool SetLocked(GizmoId id, bool locked) => SetFlag(id, GizmoFlags.Locked, locked);
 
         bool SetFlag(GizmoId id, GizmoFlags flag, bool on)
         {
@@ -316,6 +350,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         {
             if (predicate == null) return 0;
             var toRemove = UnityEngine.Pool.ListPool<GizmoId>.Get();
+            _pathRebuildDefer++;
             try
             {
                 for (int i = 0; i < _records.Count; i++)
@@ -325,27 +360,36 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             }
             finally
             {
+                _pathRebuildDefer--;
+                if (_pathRebuildDefer == 0 && _pathRebuildPending)
+                {
+                    _pathRebuildPending = false;
+                    RebuildPathVertices();
+                }
                 UnityEngine.Pool.ListPool<GizmoId>.Release(toRemove);
             }
         }
 
-        public bool SetCircle(GizmoId id, in Circle g) { var geom = g; return SetShapeData(id, GizmoShapeType.Circle, loc => { _circles[loc.DataIndex] = geom; }); }
-        public bool SetEllipse(GizmoId id, in Ellipse g) { var geom = g; return SetShapeData(id, GizmoShapeType.Ellipse, loc => { _ellipses[loc.DataIndex] = geom; }); }
-        public bool SetRectangle(GizmoId id, in Rectangle g) { var geom = g; return SetShapeData(id, GizmoShapeType.Rectangle, loc => { _rectangles[loc.DataIndex] = geom; }); }
-        public bool SetTriangle(GizmoId id, in Triangle g) { var geom = g; return SetShapeData(id, GizmoShapeType.Triangle, loc => { _triangles[loc.DataIndex] = geom; }); }
-        public bool SetSector(GizmoId id, in Sector g) { var geom = g; return SetShapeData(id, GizmoShapeType.Sector, loc => { _sectors[loc.DataIndex] = geom; }); }
-        public bool SetLine(GizmoId id, in Line g) { var geom = g; return SetShapeData(id, GizmoShapeType.Line, loc => { _lines[loc.DataIndex] = geom; }); }
-        public bool SetArc(GizmoId id, in Arc g) { var geom = g; return SetShapeData(id, GizmoShapeType.Arc, loc => { _arcs[loc.DataIndex] = geom; }); }
-        public bool SetCapsule(GizmoId id, in Capsule g) { var geom = g; return SetShapeData(id, GizmoShapeType.Capsule, loc => { _capsules[loc.DataIndex] = geom; }); }
-        public bool SetBezier(GizmoId id, in Bezier g) { var geom = g; return SetShapeData(id, GizmoShapeType.Bezier, loc => { _beziers[loc.DataIndex] = geom; }); }
-        public bool SetRoundedRectangle(GizmoId id, in RoundedRectangle g) { var geom = g; return SetShapeData(id, GizmoShapeType.RoundedRectangle, loc => { _roundedRectangles[loc.DataIndex] = geom; }); }
+        public bool SetCircle(GizmoId id, in Circle g) => SetShapeData(id, GizmoShapeType.Circle, _circles, g);
+        public bool SetEllipse(GizmoId id, in Ellipse g) => SetShapeData(id, GizmoShapeType.Ellipse, _ellipses, g);
+        public bool SetRectangle(GizmoId id, in Rectangle g) => SetShapeData(id, GizmoShapeType.Rectangle, _rectangles, g);
+        public bool SetTriangle(GizmoId id, in Triangle g) => SetShapeData(id, GizmoShapeType.Triangle, _triangles, g);
+        public bool SetSector(GizmoId id, in Sector g) => SetShapeData(id, GizmoShapeType.Sector, _sectors, g);
+        public bool SetLine(GizmoId id, in Line g) => SetShapeData(id, GizmoShapeType.Line, _lines, g);
+        public bool SetArc(GizmoId id, in Arc g) => SetShapeData(id, GizmoShapeType.Arc, _arcs, g);
+        public bool SetCapsule(GizmoId id, in Capsule g) => SetShapeData(id, GizmoShapeType.Capsule, _capsules, g);
+        public bool SetBezier(GizmoId id, in Bezier g) => SetShapeData(id, GizmoShapeType.Bezier, _beziers, g);
+        public bool SetRoundedRectangle(GizmoId id, in RoundedRectangle g) => SetShapeData(id, GizmoShapeType.RoundedRectangle, _roundedRectangles, g);
+        public bool SetRing(GizmoId id, in Ring g) => SetShapeData(id, GizmoShapeType.Ring, _rings, g);
+        public bool SetRegularPolygon(GizmoId id, in RegularPolygon g) => SetShapeData(id, GizmoShapeType.RegularPolygon, _regularPolygons, g);
 
         public bool SetPolygonVertices(GizmoId id, ReadOnlySpan<float2> vertices)
         {
             if (!TryGetLocation(id, out var loc) || loc.Type != GizmoShapeType.Polygon) return false;
-            var range = ReplaceVertices(_polygons[loc.DataIndex].Vertices, vertices);
+            var (range, appended) = ReplaceVertices(_polygons[loc.DataIndex].Vertices, vertices);
             _polygons[loc.DataIndex] = new Polygon { Vertices = range };
             UpdateBoundsAfterGeometryChange(loc);
+            if (appended) RebuildPathVertices();
             return true;
         }
 
@@ -353,9 +397,10 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         {
             if (!TryGetLocation(id, out var loc) || loc.Type != GizmoShapeType.Polyline) return false;
             var old = _polylines[loc.DataIndex];
-            var range = ReplaceVertices(old.Vertices, vertices);
+            var (range, appended) = ReplaceVertices(old.Vertices, vertices);
             _polylines[loc.DataIndex] = new Polyline { Vertices = range, Closed = closed ?? old.Closed };
             UpdateBoundsAfterGeometryChange(loc);
+            if (appended) RebuildPathVertices();
             return true;
         }
 
@@ -384,8 +429,20 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         public bool TryGetCapsule(GizmoId id, out Capsule g) => TryGetShapeData(id, GizmoShapeType.Capsule, _capsules, out g);
         public bool TryGetBezier(GizmoId id, out Bezier g) => TryGetShapeData(id, GizmoShapeType.Bezier, _beziers, out g);
         public bool TryGetRoundedRectangle(GizmoId id, out RoundedRectangle g) => TryGetShapeData(id, GizmoShapeType.RoundedRectangle, _roundedRectangles, out g);
+        public bool TryGetRing(GizmoId id, out Ring g) => TryGetShapeData(id, GizmoShapeType.Ring, _rings, out g);
+        public bool TryGetRegularPolygon(GizmoId id, out RegularPolygon g) => TryGetShapeData(id, GizmoShapeType.RegularPolygon, _regularPolygons, out g);
 
-        public float2 GetPathVertex(int index) => _pathVertices[index];
+        /// <summary>Span output overload. Returns number of float2 written; truncates to output.Length.</summary>
+        public int CopyPathVertices(VertexRange range, Span<float2> output)
+        {
+            if (range.Count <= 0 || output.Length == 0) return 0;
+            int start = math.max(0, range.Start);
+            int end = math.min(_pathVertices.Count, range.Start + range.Count);
+            int n = 0;
+            for (int i = start; i < end && n < output.Length; i++) output[n++] = _pathVertices[i];
+            return n;
+        }
+
         public int PathVertexCount => _pathVertices.Count;
 
         public void CopyPathVertices(VertexRange range, List<float2> buffer)
@@ -415,10 +472,10 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             return false;
         }
 
-        bool SetShapeData(GizmoId id, GizmoShapeType type, Action<GizmoLocation> set)
+        bool SetShapeData<T>(GizmoId id, GizmoShapeType type, List<T> list, in T value)
         {
             if (!TryGetLocation(id, out var loc) || loc.Type != type) return false;
-            set(loc);
+            list[loc.DataIndex] = value;
             UpdateBoundsAfterGeometryChange(loc);
             return true;
         }
@@ -441,14 +498,65 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             return range;
         }
 
-        VertexRange ReplaceVertices(VertexRange oldRange, ReadOnlySpan<float2> vertices)
+        (VertexRange range, bool appended) ReplaceVertices(VertexRange oldRange, ReadOnlySpan<float2> vertices)
         {
             if (vertices.Length == oldRange.Count && oldRange.Start >= 0 && oldRange.Start + oldRange.Count <= _pathVertices.Count)
             {
                 for (int i = 0; i < vertices.Length; i++) _pathVertices[oldRange.Start + i] = vertices[i];
-                return oldRange;
+                return (oldRange, false);
             }
-            return AppendVertices(vertices);
+            return (AppendVertices(vertices), true);
+        }
+
+        // Reclaims vertex-pool space: removes orphaned ranges and reindexes live polygon/polyline ranges.
+        void RebuildPathVertices()
+        {
+            if (_pathVertices.Count == 0) return;
+
+            var rebuilt = _pathRebuildScratch;
+            rebuilt.Clear();
+
+            for (int i = 0; i < _polygons.Count; i++)
+            {
+                var p = _polygons[i];
+                p.Vertices = CopyLiveRange(rebuilt, p.Vertices);
+                _polygons[i] = p;
+            }
+
+            for (int i = 0; i < _polylines.Count; i++)
+            {
+                var p = _polylines[i];
+                p.Vertices = CopyLiveRange(rebuilt, p.Vertices);
+                _polylines[i] = p;
+            }
+
+            _pathVertices.Clear();
+            _pathVertices.AddRange(rebuilt);
+
+            RecomputePathBounds();
+        }
+
+        VertexRange CopyLiveRange(List<float2> dst, VertexRange src)
+        {
+            int start = math.max(0, src.Start);
+            int end = math.min(_pathVertices.Count, src.Start + src.Count);
+            int outStart = dst.Count;
+            for (int i = start; i < end; i++) dst.Add(_pathVertices[i]);
+            return new VertexRange { Start = outStart, Count = dst.Count - outStart };
+        }
+
+        void RecomputePathBounds()
+        {
+            for (int r = 0; r < _records.Count; r++)
+            {
+                var rec = _records[r];
+                if (rec.Type != GizmoShapeType.Polygon && rec.Type != GizmoShapeType.Polyline) continue;
+                float expand = GizmoBoundsUtility.StrokeExpand(rec.Style);
+                rec.Bounds = rec.Type == GizmoShapeType.Polygon
+                    ? GizmoBoundsUtility.ForVertices(_pathVertices, _polygons[rec.DataIndex].Vertices, expand)
+                    : GizmoBoundsUtility.ForVertices(_pathVertices, _polylines[rec.DataIndex].Vertices, expand);
+                _records[r] = rec;
+            }
         }
 
         void AddRecord(GizmoId id, GizmoShapeType type, int dataIndex, in GizmoStyle style, int layerId, int order, GizmoFlags flags, Bounds2D bounds)
@@ -488,28 +596,12 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
                 case GizmoShapeType.Capsule: _capsuleRecordIndices[dataIndex] = recordIndex; break;
                 case GizmoShapeType.Bezier: _bezierRecordIndices[dataIndex] = recordIndex; break;
                 case GizmoShapeType.RoundedRectangle: _roundedRectangleRecordIndices[dataIndex] = recordIndex; break;
+                case GizmoShapeType.Ring: _ringRecordIndices[dataIndex] = recordIndex; break;
+                case GizmoShapeType.RegularPolygon: _regularPolygonRecordIndices[dataIndex] = recordIndex; break;
             }
         }
 
-        int GetGeometryRecordIndex(GizmoShapeType type, int dataIndex)
-        {
-            switch (type)
-            {
-                case GizmoShapeType.Circle: return _circleRecordIndices[dataIndex];
-                case GizmoShapeType.Ellipse: return _ellipseRecordIndices[dataIndex];
-                case GizmoShapeType.Rectangle: return _rectangleRecordIndices[dataIndex];
-                case GizmoShapeType.Triangle: return _triangleRecordIndices[dataIndex];
-                case GizmoShapeType.Sector: return _sectorRecordIndices[dataIndex];
-                case GizmoShapeType.Line: return _lineRecordIndices[dataIndex];
-                case GizmoShapeType.Polygon: return _polygonRecordIndices[dataIndex];
-                case GizmoShapeType.Polyline: return _polylineRecordIndices[dataIndex];
-                case GizmoShapeType.Arc: return _arcRecordIndices[dataIndex];
-                case GizmoShapeType.Capsule: return _capsuleRecordIndices[dataIndex];
-                case GizmoShapeType.Bezier: return _bezierRecordIndices[dataIndex];
-                case GizmoShapeType.RoundedRectangle: return _roundedRectangleRecordIndices[dataIndex];
-                default: return -1;
-            }
-        }
+
 
         void RemoveRecord(int recordIndex)
         {
@@ -532,22 +624,24 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         {
             switch (type)
             {
-                case GizmoShapeType.Circle: SwapBack(_circles, _circleRecordIndices, dataIndex, GizmoShapeType.Circle); break;
-                case GizmoShapeType.Ellipse: SwapBack(_ellipses, _ellipseRecordIndices, dataIndex, GizmoShapeType.Ellipse); break;
-                case GizmoShapeType.Rectangle: SwapBack(_rectangles, _rectangleRecordIndices, dataIndex, GizmoShapeType.Rectangle); break;
-                case GizmoShapeType.Triangle: SwapBack(_triangles, _triangleRecordIndices, dataIndex, GizmoShapeType.Triangle); break;
-                case GizmoShapeType.Sector: SwapBack(_sectors, _sectorRecordIndices, dataIndex, GizmoShapeType.Sector); break;
-                case GizmoShapeType.Line: SwapBack(_lines, _lineRecordIndices, dataIndex, GizmoShapeType.Line); break;
-                case GizmoShapeType.Polygon: SwapBack(_polygons, _polygonRecordIndices, dataIndex, GizmoShapeType.Polygon); break;
-                case GizmoShapeType.Polyline: SwapBack(_polylines, _polylineRecordIndices, dataIndex, GizmoShapeType.Polyline); break;
-                case GizmoShapeType.Arc: SwapBack(_arcs, _arcRecordIndices, dataIndex, GizmoShapeType.Arc); break;
-                case GizmoShapeType.Capsule: SwapBack(_capsules, _capsuleRecordIndices, dataIndex, GizmoShapeType.Capsule); break;
-                case GizmoShapeType.Bezier: SwapBack(_beziers, _bezierRecordIndices, dataIndex, GizmoShapeType.Bezier); break;
-                case GizmoShapeType.RoundedRectangle: SwapBack(_roundedRectangles, _roundedRectangleRecordIndices, dataIndex, GizmoShapeType.RoundedRectangle); break;
+                case GizmoShapeType.Circle: SwapBack(_circles, _circleRecordIndices, dataIndex); break;
+                case GizmoShapeType.Ellipse: SwapBack(_ellipses, _ellipseRecordIndices, dataIndex); break;
+                case GizmoShapeType.Rectangle: SwapBack(_rectangles, _rectangleRecordIndices, dataIndex); break;
+                case GizmoShapeType.Triangle: SwapBack(_triangles, _triangleRecordIndices, dataIndex); break;
+                case GizmoShapeType.Sector: SwapBack(_sectors, _sectorRecordIndices, dataIndex); break;
+                case GizmoShapeType.Line: SwapBack(_lines, _lineRecordIndices, dataIndex); break;
+                case GizmoShapeType.Polygon: SwapBack(_polygons, _polygonRecordIndices, dataIndex); break;
+                case GizmoShapeType.Polyline: SwapBack(_polylines, _polylineRecordIndices, dataIndex); break;
+                case GizmoShapeType.Arc: SwapBack(_arcs, _arcRecordIndices, dataIndex); break;
+                case GizmoShapeType.Capsule: SwapBack(_capsules, _capsuleRecordIndices, dataIndex); break;
+                case GizmoShapeType.Bezier: SwapBack(_beziers, _bezierRecordIndices, dataIndex); break;
+                case GizmoShapeType.RoundedRectangle: SwapBack(_roundedRectangles, _roundedRectangleRecordIndices, dataIndex); break;
+                case GizmoShapeType.Ring: SwapBack(_rings, _ringRecordIndices, dataIndex); break;
+                case GizmoShapeType.RegularPolygon: SwapBack(_regularPolygons, _regularPolygonRecordIndices, dataIndex); break;
             }
         }
 
-        void SwapBack<T>(List<T> list, List<int> recordIndices, int index, GizmoShapeType type)
+        void SwapBack<T>(List<T> list, List<int> recordIndices, int index)
         {
             int last = list.Count - 1;
             if (index != last)
@@ -585,7 +679,10 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
                 var rec = _records[i];
                 if (!rec.IsVisible) continue;
                 if (filter != null && !filter(rec)) continue;
-                if (!rec.Bounds.Contains(point)) continue;
+                float hitTol = HitTolerance(rec.Style, pixelsPerWorldUnit);
+                float stored = GizmoBoundsUtility.StrokeExpand(rec.Style);
+                float extra = hitTol > stored ? hitTol - stored : 0f;
+                if (!rec.Bounds.Expanded(extra).Contains(point)) continue;
                 if (!HitTestGeometry(rec, point, pixelsPerWorldUnit)) continue;
                 if (bestIndex < 0 || rec.Order > bestOrder || (rec.Order == bestOrder && i > bestIndex))
                 {
@@ -655,6 +752,12 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
                 case GizmoShapeType.RoundedRectangle:
                     var rr = _roundedRectangles[rec.DataIndex];
                     return strokeOnly ? PointNearRoundedRectangle(point, rr, tol) : PointInRoundedRectangle(point, rr);
+                case GizmoShapeType.Ring:
+                    var ring = _rings[rec.DataIndex];
+                    return strokeOnly ? PointNearRing(point, ring, tol) : PointInRing(point, ring);
+                case GizmoShapeType.RegularPolygon:
+                    var rp = _regularPolygons[rec.DataIndex];
+                    return strokeOnly ? PointNearRegularPolygon(point, rp, tol) : PointInRegularPolygon(point, rp);
                 case GizmoShapeType.Polyline:
                     var pl = _polylines[rec.DataIndex];
                     return DistanceSqPointPolyline(point, _pathVertices, pl.Vertices, pl.Closed) <= tolSq;
@@ -715,8 +818,6 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             float s = math.sin(-r.Rotation);
             float2 local = new float2(c * d.x - s * d.y, s * d.x + c * d.y);
             float2 half = math.max(0f, r.Size) * 0.5f;
-            float2 q = math.abs(math.abs(local) - half);
-            float dist = math.min(q.x, q.y);
             // Also check outside/inside proximity to the rectangle outline
             bool insideOuter = math.abs(local.x) <= half.x + tol && math.abs(local.y) <= half.y + tol;
             bool outsideInner = math.abs(local.x) >= half.x - tol || math.abs(local.y) >= half.y - tol;
@@ -852,6 +953,67 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             return math.abs(sd) <= tol;
         }
 
+        static bool PointInRing(float2 p, in Ring ring)
+        {
+            float d = math.distance(p, ring.Center);
+            float inner = math.max(0f, math.min(ring.InnerRadius, ring.OuterRadius));
+            float outer = math.max(0f, math.max(ring.InnerRadius, ring.OuterRadius));
+            return d >= inner && d <= outer;
+        }
+
+        static bool PointNearRing(float2 p, in Ring ring, float tol)
+        {
+            float d = math.distance(p, ring.Center);
+            float inner = math.max(0f, math.min(ring.InnerRadius, ring.OuterRadius));
+            float outer = math.max(0f, math.max(ring.InnerRadius, ring.OuterRadius));
+            return math.abs(d - inner) <= tol || math.abs(d - outer) <= tol;
+        }
+
+
+
+        // Rounded regular-polygon hit test matching Shapes Regular Polygon Core.cginc:
+        // sdf = SdfNgon(angSegment, apothem*(1-roundness), halfSideLength*(1-roundness), p); inside sdf <= roundness*apothem.
+        static bool PointInRegularPolygon(float2 p, in RegularPolygon rp)
+            => RegularPolygonSdf(p, rp, out _) <= 0f;
+
+        static bool PointNearRegularPolygon(float2 p, in RegularPolygon rp, float tol)
+            => math.abs(RegularPolygonSdf(p, rp, out _)) <= tol;
+
+        static float RegularPolygonSdf(float2 p, in RegularPolygon rp, out float boundary)
+        {
+            int n = math.max(3, rp.Sides);
+            float radius = math.max(0f, rp.Radius);
+            float roundness = radius > 0.0001f ? math.clamp(rp.CornerRadius / radius, 0f, 1f) : 0f;
+            float apothem = radius * math.cos(math.PI / n);
+            float halfSideLength = radius * math.sin(math.PI / n);
+            float angSegment = math.PI * 2f / n;
+
+            float2 d = p - rp.Center;
+            float c = math.cos(-rp.Rotation);
+            float s = math.sin(-rp.Rotation);
+            float2 local = new float2(c * d.x - s * d.y, s * d.x + c * d.y);
+
+            float sdf = SdfNgon(angSegment, apothem * (1f - roundness), halfSideLength * (1f - roundness), local);
+            boundary = roundness * apothem;
+            return sdf - boundary; // <=0 inside
+        }
+
+        static float SdfNgon(float tauOverN, float apothem, float halfSideLength, float2 p)
+        {
+            float halfAng = tauOverN * 0.5f;
+            float pAng = math.atan2(p.y, p.x) - halfAng;
+            float bn = tauOverN * math.floor((pAng + halfAng) / tauOverN);
+            float csAng = bn + halfAng;
+            float csx = math.cos(csAng);
+            float csy = math.sin(csAng);
+            // HLSL mul(p, half2x2(cs.x,-cs.y, cs.y,cs.x))
+            float2 r = new float2(p.x * csx + p.y * csy, -p.x * csy + p.y * csx);
+            float clampedY = math.clamp(r.y, -halfSideLength, halfSideLength);
+            // length(p - half2(apothem, clampedY)) * sign(p.x - apothem)
+            float dist = math.sqrt((r.x - apothem) * (r.x - apothem) + (r.y - clampedY) * (r.y - clampedY));
+            return dist * math.sign(r.x - apothem);
+        }
+
         static bool PointInPolygon(float2 p, List<float2> vertices, VertexRange range)
         {
             int n = range.Count;
@@ -920,6 +1082,8 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
                 case GizmoShapeType.Capsule: return GizmoBoundsUtility.ForCapsule(_capsules[dataIndex], expand);
                 case GizmoShapeType.Bezier: return GizmoBoundsUtility.ForBezier(_beziers[dataIndex], expand);
                 case GizmoShapeType.RoundedRectangle: return GizmoBoundsUtility.ForRoundedRectangle(_roundedRectangles[dataIndex], expand);
+                case GizmoShapeType.Ring: return GizmoBoundsUtility.ForRing(_rings[dataIndex], expand);
+                case GizmoShapeType.RegularPolygon: return GizmoBoundsUtility.ForRegularPolygon(_regularPolygons[dataIndex], expand);
                 default: return Bounds2D.Empty;
             }
         }

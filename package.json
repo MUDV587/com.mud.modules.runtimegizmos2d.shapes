@@ -1,6 +1,6 @@
 ﻿{
   "name": "com.mud.modules.runtimegizmos2d.shapes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "MUD.Modules.RuntimeGizmos2D.Shapes",
   "description": "Runtime 2D gizmo/shape hint system for sprite/map editors. No persistence; thin Shapes-backed rendering. Requires the Shapes plugin (ShapesRuntime asmdef).",
   "unity": "2022.3",

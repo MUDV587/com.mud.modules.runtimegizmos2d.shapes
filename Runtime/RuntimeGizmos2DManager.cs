@@ -10,7 +10,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
     /// Intended for runtime map-editor sprite shape hints (no persistence).
     /// </summary>
     [DisallowMultipleComponent]
-    [AddComponentMenu("MUD/RuntimeGizmos2D/RuntimeGizmos2D Manager")]
+    [AddComponentMenu("MUD/RuntimeGizmos2D/RuntimeGizmos2D Manager (Shapes)")]
     public sealed class RuntimeGizmos2DManager : MonoBehaviour
     {
         [SerializeField] bool _drawOnUpdate = true;
@@ -30,6 +30,9 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         public bool UseCameraCulling { get => _useCameraCulling; set => _useCameraCulling = value; }
         public Camera CullingCamera { get => _cullingCamera; set => _cullingCamera = value; }
         public float CullingPadding { get => _cullingPadding; set => _cullingPadding = value; }
+        /// <summary>Inclusive layer filter passed to the renderer. Defaults show every layer.</summary>
+        public int MinLayer { get; set; } = int.MinValue;
+        public int MaxLayer { get; set; } = int.MaxValue;
 
         void Reset()
         {
@@ -50,6 +53,8 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         public void Render()
         {
             var ctx = GizmoRenderContext.All;
+            ctx.MinLayer = MinLayer;
+            ctx.MaxLayer = MaxLayer;
             var cam = _cullingCamera != null ? _cullingCamera : Camera.main;
             if (cam != null)
             {
@@ -61,15 +66,11 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
                 }
             }
 
-            if (cam != null)
-            {
-                using (Draw.Command(cam))
-                    _renderer.Draw(_store, in ctx);
-            }
-            else
-            {
+            // Shapes immediate-mode drawing must run inside Draw.Command(camera); fall back to Camera.main, else no-op.
+            var commandCam = cam != null ? cam : Camera.main;
+            if (commandCam == null) return;
+            using (Draw.Command(commandCam))
                 _renderer.Draw(_store, in ctx);
-            }
         }
 
         static float GetPixelsPerWorldUnit(Camera cam)
@@ -119,16 +120,8 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
 
         static bool TryGetCameraBounds(Camera cam, float padding, out Bounds2D bounds)
         {
-            if (cam.orthographic)
-            {
-                float h = cam.orthographicSize + padding;
-                float w = h * cam.aspect;
-                var p = cam.transform.position;
-                bounds = new Bounds2D(new float2(p.x - w, p.y - h), new float2(p.x + w, p.y + h));
-                return true;
-            }
-
-            // Perspective fallback: intersect camera frustum with Z=0 plane.
+            // Intersect the camera frustum with the Z=0 plane. Works for orthographic and perspective
+            // cameras, including a rotated camera (the old ortho shortcut assumed axis-aligned view).
             var plane = new Plane(Vector3.forward, Vector3.zero);
             Span<float2> pts = stackalloc float2[4];
             int count = 0;

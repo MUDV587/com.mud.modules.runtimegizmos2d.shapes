@@ -1,4 +1,4 @@
-namespace MUD.Modules.RuntimeGizmos2D.Shapes
+﻿namespace MUD.Modules.RuntimeGizmos2D.Shapes
 {
     public enum GizmoShapeType : byte
     {
@@ -14,5 +14,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         Capsule = 9,
         Bezier = 10,
         RoundedRectangle = 11,
+        Ring = 12,
+        RegularPolygon = 13,
     }
 }

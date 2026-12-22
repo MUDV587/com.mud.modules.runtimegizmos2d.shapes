@@ -14,10 +14,14 @@
 
 ## 功能页
 
-- **Quick Start** - 最小 manager/store/style 接入。
-- **Shape Gallery** - 内置形状、填充/描边、虚线、旋转。
-- **Sprite Hints** - Sprite bounds 提示、选择、显示/隐藏/重建。
-- **Dynamic Editing** - 拖拽编辑、层级可见性、相机裁剪、删除/重置、`HitTest`。
+- **Basic Shapes** - 内置形状类型。
+- **Fill & Stroke** - 渲染模式对比。
+- **Width & Space** - 屏幕/世界描边宽度。
+- **Dash** - 虚线类型/空间/吸附/偏移/修饰。
+- **Cap & Join** - 线端点与折线连接。
+- **Render State** - ZTest 与 BlendMode。
+- **Interaction** - HitTest、选择、拖拽。
+- **Culling & Stats** - 相机裁剪与诊断。
 
 ## 预览
 

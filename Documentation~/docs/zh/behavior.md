@@ -8,7 +8,9 @@ RuntimeGizmos2D.Shapes 使用 Shapes immediate-mode API（`Draw.Command` + `Draw
 
 - **EndCap**：`None`、`Square`、`Round`
 - **Join**：`Simple`、`Miter`、`Round`、`Bevel`
-- **Dash**：`DashLength`、`DashGap`、`DashOffset`（单位跟随 `StrokeSpace`）
+- **Dash**：`DashType` (Basic/Angled/Rounded/Chevron)、`DashSpace` (FixedCount/Relative/Meters)、`DashSnapping` (Off/Tiling/EndToEnd)、`DashLength`/`DashGap`/`DashOffset`、`DashShapeModifier`。
+- **Dash 支持范围**：Shapes 只对原生图元应用虚线：`Line`、`Rectangle`、`Triangle`、`Disc`/`Ring`/`Arc`/`Pie`（Circle、Arc、Sector、Ring）和 `RegularPolygon`。Path 型描边（`Polyline`、`Polygon`、`Ellipse`、`Capsule`、`RoundedRectangle`）始终为实线 —— Shapes 的 shader 拿不到虚线参数。
+- **Render state**：`ZTest` (`CompareFunction`)、`ZOffsetFactor`/`ZOffsetUnits`、`BlendMode` (`ShapesBlendMode`)。默认值与 Shapes 一致：`LessEqual`、`0/0`、`Transparent`。
 - **StrokeSpace**：`Screen` 或 `World`
 
 ## 线宽空间

@@ -5,6 +5,7 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
 {
     public static class GizmoBoundsUtility
     {
+        static readonly float[] CardinalAngles = { 0f, math.PI * 0.5f, math.PI, math.PI * 1.5f };
         public static Bounds2D ForCircle(in Circle g, float strokeExpand = 0f)
         {
             var r = math.max(0f, g.Radius) + strokeExpand;
@@ -128,6 +129,20 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
             return ForRectangle(new Rectangle { Center = g.Center, Size = g.Size, Rotation = g.Rotation }, strokeExpand);
         }
 
+        public static Bounds2D ForRing(in Ring g, float strokeExpand = 0f)
+        {
+            float r = math.max(0f, math.max(g.InnerRadius, g.OuterRadius)) + strokeExpand;
+            var rr = new float2(r, r);
+            return new Bounds2D(g.Center - rr, g.Center + rr);
+        }
+
+        public static Bounds2D ForRegularPolygon(in RegularPolygon g, float strokeExpand = 0f)
+        {
+            float r = math.max(0f, g.Radius) + math.max(0f, g.CornerRadius) + strokeExpand;
+            var rr = new float2(r, r);
+            return new Bounds2D(g.Center - rr, g.Center + rr);
+        }
+
         public static float2 EvalBezier(in Bezier g, float t)
         {
             float u = 1f - t;
@@ -139,12 +154,11 @@ namespace MUD.Modules.RuntimeGizmos2D.Shapes
         static void IncludeCardinals(ref Bounds2D b, float2 center, float r, float start, float sweep)
         {
             // Check 0,90,180,270 degrees
-            float[] cardinals = { 0f, math.PI * 0.5f, math.PI, math.PI * 1.5f };
-            for (int i = 0; i < cardinals.Length; i++)
+            for (int i = 0; i < CardinalAngles.Length; i++)
             {
-                if (AngleInSweep(cardinals[i], start, sweep))
+                if (AngleInSweep(CardinalAngles[i], start, sweep))
                 {
-                    float a = cardinals[i];
+                    float a = CardinalAngles[i];
                     b.Encapsulate(center + new float2(math.cos(a), math.sin(a)) * r);
                 }
             }
